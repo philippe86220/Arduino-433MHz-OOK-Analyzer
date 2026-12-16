@@ -28,8 +28,6 @@ The antenna is soldered to the module RF point; photographs cannot certify its l
 
 The theoretical quarter wavelength in air is L = c/(4f) = 299792458/(4 × 433920000) = 0.1727 m. Surroundings and ground plane affect actual tuning.
 
-Local 100 nF and optionally 10 µF decoupling is a possible precaution, not a confirmed test condition.
-
 ## From radio to bits
 
 Superregeneration uses a positive-feedback oscillator whose oscillations are periodically interrupted. The received signal influences their buildup; the circuit detects the envelope and outputs a logic level.
