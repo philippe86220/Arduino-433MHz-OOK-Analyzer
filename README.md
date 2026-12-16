@@ -2,7 +2,7 @@
 
 # 433.92 MHz OOK analyzer with Arduino
 
-This project investigates the signals from two personally owned TECKNET and SilverCrest doorbell buttons using an Arduino UNO R3 and MX-RM-5V receiver. It complements the [PIR doorbell project](https://github.com/philippe86220/pir-carillon-433), originally investigated using RTL-SDR and rtl_433. The goal is to understand acquisition and decoding without a specialized library. The reported results were obtained with V1.2; the published program includes a preventive AVR arithmetic fix, which is not expected to affect these measurements.
+This project investigates the signals from two personally owned TECKNET and SilverCrest doorbell buttons using an Arduino UNO R3 and MX-RM-5V receiver. It complements the [PIR doorbell project](https://github.com/philippe86220/pir-carillon-433), originally investigated using RTL-SDR and rtl_433. The goal is to understand acquisition and decoding without a specialized library.
 
 ## Hardware and wiring
 
