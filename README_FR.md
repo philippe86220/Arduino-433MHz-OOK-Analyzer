@@ -28,7 +28,6 @@ L'antenne est soudée au point RF du module ; les photos ne permettent pas de ce
 
 La longueur théorique quart d'onde dans l'air est L = c/(4f) = 299792458/(4 × 433920000) = 0,1727 m. L'environnement et le plan de masse influencent l'accord réel.
 
-Un découplage local de 100 nF et éventuellement 10 µF est une précaution possible, non une condition attestée des essais.
 
 ## De la radio aux bits
 
