@@ -2,7 +2,9 @@
 
 # 433.92 MHz OOK analyzer with Arduino
 
-This project investigates the signals from two personally owned TECKNET and SilverCrest doorbell buttons using an Arduino UNO R3 and MX-RM-5V receiver. It complements the [PIR doorbell project](https://github.com/philippe86220/pir-carillon-433), originally investigated using RTL-SDR and rtl_433. The goal is to understand acquisition and decoding without a specialized library.
+This project investigates the signals from two personally owned TECKNET and SilverCrest doorbell buttons using an Arduino UNO R3 and MX-RM-5V receiver. It complements the [PIR doorbell project](https://github.com/philippe86220/pir-carillon-433), originally investigated using RTL-SDR and rtl_433.
+
+The goal is to understand acquisition and decoding without a specialized library.
 
 ## Hardware and wiring
 
@@ -20,13 +22,25 @@ This project investigates the signals from two personally owned TECKNET and Silv
 | GND | GND |
 | DATA | D2 (INT0) |
 
-Leave the other DATA output unconnected. Verify the pinout of your unit with power off. The antenna is soldered to the module RF point; photographs cannot certify its location on every variant. Do not adjust the tuned circuit. The theoretical quarter wavelength in air is L = c/(4f) = 299792458/(4 × 433920000) = 0.1727 m. Surroundings and ground plane affect actual tuning. Local 100 nF and optionally 10 µF decoupling is a possible precaution, not a confirmed test condition.
+Leave the other DATA output unconnected. Verify the pinout of your unit with power off.
+
+The antenna is soldered to the module RF point; photographs cannot certify its location on every variant. Do not adjust the tuned circuit.
+
+The theoretical quarter wavelength in air is L = c/(4f) = 299792458/(4 × 433920000) = 0.1727 m. Surroundings and ground plane affect actual tuning.
+
+Local 100 nF and optionally 10 µF decoupling is a possible precaution, not a confirmed test condition.
 
 ## From radio to bits
 
-Superregeneration uses a positive-feedback oscillator whose oscillations are periodically interrupted. The received signal influences their buildup; the circuit detects the envelope and outputs a logic level. This inexpensive architecture is generally less selective than a superheterodyne receiver, which converts the signal to an intermediate frequency. DATA is not the RF carrier: Arduino measures its logic-state durations. Noise may cause transitions when no signal is present.
+Superregeneration uses a positive-feedback oscillator whose oscillations are periodically interrupted. The received signal influences their buildup; the circuit detects the envelope and outputs a logic level.
 
-OOK (On-Off Keying) is a form of ASK: the carrier is present or absent. For the two transmitters studied, the EV1527-compatible format consists of 24 bits, interpreted as 20 address bits and 4 button bits. TE (T in the code) is the elementary time; GT here denotes the guard LOW.
+This inexpensive architecture is generally less selective than a superheterodyne receiver, which converts the signal to an intermediate frequency. DATA is not the RF carrier: Arduino measures its logic-state durations.
+
+Noise may cause transitions when no signal is present.
+
+OOK (On-Off Keying) is a form of ASK: the carrier is present or absent. For the two transmitters studied, the EV1527-compatible format consists of 24 bits, interpreted as 20 address bits and 4 button bits.
+
+TE (T in the code) is the elementary time; GT here denotes the guard LOW.
 
 | Element | HIGH | LOW | Total |
 |---|---:|---:|---:|
@@ -38,11 +52,15 @@ The 24 bits and separator represent approximately 128 TE. Repetition helps recog
 
 ## Usage
 
-Open `Arduino/OOK_Analyzer/OOK_Analyzer.ino`, select Arduino UNO and its port, upload, open the serial monitor at 115200 baud, send `c`, then press the button. The program waits for 300 consecutively accepted states, prints 150 pairs and attempts decoding. There is no timeout. Lines from `;ook` to `;end` can be saved as `.ook` text; decoding messages are separate.
+Open `Arduino/OOK_Analyzer/OOK_Analyzer.ino`, select Arduino UNO and its port, upload, open the serial monitor at 115200 baud, send `c`, then press the button. The program waits for 300 consecutively accepted states, prints 150 pairs and attempts decoding.
+
+There is no timeout. Lines from `;ook` to `;end` can be saved as `.ook` text; decoding messages are separate.
 
 ## Program analysis in source order
 
-The following excerpts reproduce the V1.2 instructions (original comments and spacing abbreviated). Each block is explained in execution or declaration order. An explicit uint32_t conversion in the synchronization calculation prevents intermediate overflow.
+The following excerpts reproduce the V1.2 instructions (original comments and spacing abbreviated). Each block is explained in execution or declaration order.
+
+An explicit uint32_t conversion in the synchronization calculation prevents intermediate overflow.
 
 ### 1. Constants
 
@@ -55,7 +73,13 @@ The following excerpts reproduce the V1.2 instructions (original comments and sp
 #define NB_BITS_TRAME 24
 ```
 
-`#define` creates a preprocessor macro, not a SRAM variable. `RX_PIN` selects D2 (INT0 on UNO R3). `MAX_PULSES` counts individual states, i.e. 150 pairs. `MIN_PULSE_US` sets the rejection threshold to 100 µs. `SYNC_MIN_US` sets an absolute synchronization LOW threshold; `SYNC_RATIO` requires a ratio strictly greater than 10. `NB_BITS_TRAME` specifies 24 bits. These thresholds are software choices, not universal radio constants.
+- `#define` creates a preprocessor macro, not a SRAM variable.
+- `RX_PIN` selects D2 (INT0 on UNO R3).
+- `MAX_PULSES` counts individual states, i.e. 150 pairs.
+- `MIN_PULSE_US` sets the rejection threshold to 100 µs.
+- `SYNC_MIN_US` sets an absolute synchronization LOW threshold; `SYNC_RATIO` requires a ratio strictly greater than 10.
+- `NB_BITS_TRAME` specifies 24 bits.
+- These thresholds are software choices, not universal radio constants.
 
 ### 2. Shared variables
 
@@ -68,7 +92,12 @@ volatile bool acquisition = false;
 volatile bool captureTerminee = false;
 ```
 
-`durees` reserves 300 × 2 = 600 bytes out of 2048 bytes of SRAM. `uint16_t` ranges from 0 to 65535; `uint32_t` from 0 to 4294967295; `uint8_t` from 0 to 255. `compteur` is the next free index, `dernierFront` the previous edge timestamp, `niveauPrecedent` the level ending at the next edge. The two booleans control and signal capture. `volatile` requires observable accesses to objects shared with the ISR; it does not make multibyte operations atomic on an 8-bit AVR. Even indices represent HIGH, odd indices LOW.
+- `durees` reserves 300 × 2 = 600 bytes out of 2048 bytes of SRAM.
+- `uint16_t` ranges from 0 to 65535; `uint32_t` from 0 to 4294967295; `uint8_t` from 0 to 255.
+- `compteur` is the next free index, `dernierFront` the previous edge timestamp, `niveauPrecedent` the level ending at the next edge.
+- The two booleans control and signal capture.
+- `volatile` requires observable accesses to objects shared with the ISR; it does not make multibyte operations atomic on an 8-bit AVR.
+- Even indices represent HIGH, odd indices LOW.
 
 ### 3. Interrupt service routine
 
@@ -102,7 +131,24 @@ void changementEtat() {
 }
 ```
 
-`void` denotes a function returning no value. `micros()` gives the current time in microseconds (4 µs increments on a 16 MHz UNO R3). `digitalRead` reads the new level. Unsigned subtraction measures elapsed time across timer rollover, provided the interval is shorter than one full cycle (~71.6 min). Update `dernierFront` immediately, then save the previous level before replacing it: the duration belongs to the old state. `!` negates a boolean; `||` is logical OR. The first `return` exits if capture is inactive or complete. A duration below 100 µs invalidates the entire captured prefix: resetting the counter suffices without clearing the array. Saturation at 65535 prevents wraparound during conversion; `UL` denotes unsigned long. `compteur & 1` isolates the least significant bit; the ternary `condition ? LOW : HIGH` selects the expected level. `!=` means unequal. On misalignment, restart only if the completed state is HIGH. This cannot detect every missed edge. Indexed assignment stores the converted 16-bit duration; `++` advances the index. At 300 states, capture is disabled before completion is signalled. No serial output in the ISR: it would be slow and could block. Latency and closely spaced edges limit fidelity.
+- `void` denotes a function returning no value.
+- `micros()` gives the current time in microseconds (4 µs increments on a 16 MHz UNO R3).
+- `digitalRead` reads the new level.
+- Unsigned subtraction measures elapsed time across timer rollover, provided the interval is shorter than one full cycle (~71.6 min).
+- Update `dernierFront` immediately, then save the previous level before replacing it: the duration belongs to the old state.
+- `!` negates a boolean; `||` is logical OR.
+- The first `return` exits if capture is inactive or complete.
+- A duration below 100 µs invalidates the entire captured prefix: resetting the counter suffices without clearing the array.
+- Saturation at 65535 prevents wraparound during conversion; `UL` denotes unsigned long.
+- `compteur & 1` isolates the least significant bit; the ternary `condition ?
+- LOW : HIGH` selects the expected level.
+- `!=` means unequal.
+- On misalignment, restart only if the completed state is HIGH.
+- This cannot detect every missed edge.
+- Indexed assignment stores the converted 16-bit duration; `++` advances the index.
+- At 300 states, capture is disabled before completion is signalled.
+- No serial output in the ISR: it would be slow and could block.
+- Latency and closely spaced edges limit fidelity.
 
 ### 4. Arming
 
@@ -119,7 +165,13 @@ void demarrerCapture() {
 }
 ```
 
-`noInterrupts()` opens a critical section: the ISR cannot intervene during reset. Reset the index and completion flag, then read the starting level and timestamp. `acquisition = true` arms storage. `interrupts()` enables interrupts again. Printing occurs outside the critical section. `F()` keeps the constant string in Flash on AVR; `println` adds a line ending. If armed during a HIGH, the first duration may be partial.
+- `noInterrupts()` opens a critical section: the ISR cannot intervene during reset.
+- Reset the index and completion flag, then read the starting level and timestamp.
+- `acquisition = true` arms storage.
+- `interrupts()` enables interrupts again.
+- Printing occurs outside the critical section.
+- `F()` keeps the constant string in Flash on AVR; `println` adds a line ending.
+- If armed during a HIGH, the first duration may be partial.
 
 ### 5. Raw output
 
@@ -139,7 +191,13 @@ void afficherBrut(uint16_t n) {
 }
 ```
 
-`n` is passed by value. `n / 2` gives the pair count by integer division. Lines starting with `;` describe a text format inspired by rtl_433. `for` initializes `i` to zero, checks that two elements exist (`i + 1 < n`), then advances by two (`i += 2`). `durees[i]` is HIGH, `durees[i+1]` LOW. `print` does not end the line; a space separates columns; `println` ends the pair. `;end` marks the block end.
+- `n` is passed by value.
+- `n / 2` gives the pair count by integer division.
+- Lines starting with `;` describe a text format inspired by rtl_433.
+- `for` initializes `i` to zero, checks that two elements exist (`i + 1 < n`), then advances by two (`i += 2`).
+- `durees[i]` is HIGH, `durees[i+1]` LOW.
+- `print` does not end the line; a space separates columns; `println` ends the pair.
+- `;end` marks the block end.
 
 ### 6. Frame output
 
@@ -160,7 +218,13 @@ bool afficherTrame(uint32_t code, uint8_t nbBits, uint8_t numero) {
 }
 ```
 
-The function returns a boolean. Its three parameters are the reconstructed value, bit count and display number. The first test rejects lengths other than 24. The `print` calls compose a line; `HEX` selects base 16 without automatic leading zeros. Without a base argument the value is decimal. `code >> 4` discards the four low bits; `code & 0x0F` retains them (binary mask 00001111). `return true` means only that the expected length was encountered, not that every timing constraint was validated.
+- The function returns a boolean.
+- Its three parameters are the reconstructed value, bit count and display number.
+- The first test rejects lengths other than 24.
+- The `print` calls compose a line; `HEX` selects base 16 without automatic leading zeros.
+- Without a base argument the value is decimal.
+- `code >> 4` discards the four low bits; `code & 0x0F` retains them (binary mask 00001111).
+- `return true` means only that the expected length was encountered, not that every timing constraint was validated.
 
 ### 7. EV1527 decoder
 
@@ -223,7 +287,32 @@ void decoderEV1527(uint16_t n) {
 }
 ```
 
-The first two print calls separate the result from raw output. `code` accumulates bits; `nbBits` counts pairs since the last separator; `nbTrames` counts accepted 24-bit candidates. `premierCode` stores the first candidate; `identiques` remains true until a mismatch occurs. `sommeSync` and `nbSync` accumulate separator durations and count. The loop reads each pair into `h` and `l`. `&&` requires both conditions and short-circuits the second if the first is false. Casting `h` to 32 bits before multiplication prevents AVR overflow. On a separator, `afficherTrame` examines the preceding group; `nbTrames + 1` supplies the next number. Store the first code and compare subsequent ones; a mismatch leaves `identiques` false until the end. Increment the frame count only for accepted groups. `sommeSync += (uint32_t)h + l` adds the separator duration. Casting h before addition forces 32-bit arithmetic and prevents intermediate overflow on AVR. `nbSync++` counts even separators not bordering valid groups. Reset both accumulators for the next group; `continue` skips bit decoding for the separator. For an ordinary bit, `code <<= 1` shifts left and clears the low bit; `code |= 1` sets it if HIGH > LOW. Otherwise it stays zero, including ties. Example: 0,1,0,1 produces 0,1,2,5 successively. The bit counter saturates at 255; the current buffer holds only 150 pairs. Unsigned 32-bit shifts discard outgoing bits; oversized groups are rejected by length. After the loop, the same test accepts a final 24-bit group without a trailing separator. An initial group without a preceding separator may also be accepted. If no group is accepted, `return` avoids presenting a result. The ternary selects the agreement message. If separators exist, integer division computes their average duration and divides by 32, discarding fractions. Finally, the retained code is printed only if all accepted candidates agree. One candidate suffices; this is not an integrity guarantee.
+- The first two print calls separate the result from raw output.
+- `code` accumulates bits; `nbBits` counts pairs since the last separator; `nbTrames` counts accepted 24-bit candidates.
+- `premierCode` stores the first candidate; `identiques` remains true until a mismatch occurs.
+- `sommeSync` and `nbSync` accumulate separator durations and count.
+- The loop reads each pair into `h` and `l`.
+- `&&` requires both conditions and short-circuits the second if the first is false.
+- Casting `h` to 32 bits before multiplication prevents AVR overflow.
+- On a separator, `afficherTrame` examines the preceding group; `nbTrames + 1` supplies the next number.
+- Store the first code and compare subsequent ones; a mismatch leaves `identiques` false until the end.
+- Increment the frame count only for accepted groups.
+- `sommeSync += (uint32_t)h + l` adds the separator duration.
+- Casting h before addition forces 32-bit arithmetic and prevents intermediate overflow on AVR.
+- `nbSync++` counts even separators not bordering valid groups.
+- Reset both accumulators for the next group; `continue` skips bit decoding for the separator.
+- For an ordinary bit, `code <<= 1` shifts left and clears the low bit; `code |= 1` sets it if HIGH > LOW.
+- Otherwise it stays zero, including ties.
+- Example: 0,1,0,1 produces 0,1,2,5 successively.
+- The bit counter saturates at 255; the current buffer holds only 150 pairs.
+- Unsigned 32-bit shifts discard outgoing bits; oversized groups are rejected by length.
+- After the loop, the same test accepts a final 24-bit group without a trailing separator.
+- An initial group without a preceding separator may also be accepted.
+- If no group is accepted, `return` avoids presenting a result.
+- The ternary selects the agreement message.
+- If separators exist, integer division computes their average duration and divides by 32, discarding fractions.
+- Finally, the retained code is printed only if all accepted candidates agree.
+- One candidate suffices; this is not an integrity guarantee.
 
 ### 8. Initialization
 
@@ -239,7 +328,13 @@ void setup() {
 }
 ```
 
-`setup` is called once by the Arduino core. `Serial.begin` configures serial at 115200 baud. `pinMode` configures D2 as input without internal pull-up. Both assignments initialize the reference level and time. `digitalPinToInterrupt` maps the pin to an interrupt number; `changementEtat` without parentheses designates the callback rather than calling it immediately. `CHANGE` triggers on both edges. The last two lines print instructions.
+- `setup` is called once by the Arduino core.
+- `Serial.begin` configures serial at 115200 baud.
+- `pinMode` configures D2 as input without internal pull-up.
+- Both assignments initialize the reference level and time.
+- `digitalPinToInterrupt` maps the pin to an interrupt number; `changementEtat` without parentheses designates the callback rather than calling it immediately.
+- `CHANGE` triggers on both edges.
+- The last two lines print instructions.
 
 ### 9. Main loop
 
@@ -264,11 +359,23 @@ void loop() {
 }
 ```
 
-`loop` is repeated by the Arduino core. `Serial.available()` gives the received byte count; nonzero is true. `Serial.read()` reads a byte, here converted to `char`. `==` compares against character `c` (unlike assignment `=`). Other characters are ignored. A new command may rearm an active capture or replace a completed one before output. If the completion flag is true, the critical section copies the 16-bit counter into local variable `n`. Interrupts are enabled before printing. The buffer is stable because the ISR disabled `acquisition`; the ISR only continues tracking edges. Print raw data, decoded results and instructions, then clear the flag. Braces delimit blocks and semicolons terminate statements.
+- `loop` is repeated by the Arduino core.
+- `Serial.available()` gives the received byte count; nonzero is true.
+- `Serial.read()` reads a byte, here converted to `char`.
+- `==` compares against character `c` (unlike assignment `=`).
+- Other characters are ignored.
+- A new command may rearm an active capture or replace a completed one before output.
+- If the completion flag is true, the critical section copies the 16-bit counter into local variable `n`.
+- Interrupts are enabled before printing.
+- The buffer is stable because the ISR disabled `acquisition`; the ISR only continues tracking edges.
+- Print raw data, decoded results and instructions, then clear the flag.
+- Braces delimit blocks and semicolons terminate statements.
 
 ## Experimental results
 
-Both captures were made at **10 metres**, using the MX-RM-5V receiver fitted with its quarter-wave wire antenna and the corrected V1.2 program. Each capture contains 150 HIGH/LOW pairs. Antenna orientation and propagation conditions are not documented.
+Both captures were made at **10 metres**, using the MX-RM-5V receiver fitted with its quarter-wave wire antenna and the corrected V1.2 program. Each capture contains 150 HIGH/LOW pairs.
+
+Antenna orientation and propagation conditions are not documented.
 
 | Parameter | TECKNET | SilverCrest |
 |---|---:|---:|
@@ -286,17 +393,23 @@ Both captures were made at **10 metres**, using the MX-RM-5V receiver fitted wit
 | Minimum HIGH | 252 µs | 100 µs |
 | RTL-SDR TE (previous study) | ~476 µs | ~207 µs |
 
-The codes agree with the RTL-SDR study. TE estimates were recalculated from the raw files: the sum of HIGH + LOW periods for bits belonging to complete frames, divided by four times their count; the sum of the six synchronization periods, divided by 32 × 6. The program uses only the second method, with integer division. rtl_433 segmentation can truncate some guard LOWs: do not compare all GT values indiscriminately.
+The codes agree with the RTL-SDR study. TE estimates were recalculated from the raw files: the sum of HIGH + LOW periods for bits belonging to complete frames, divided by four times their count; the sum of the six synchronization periods, divided by 32 × 6.
+
+The program uses only the second method, with integer division. rtl_433 segmentation can truncate some guard LOWs: do not compare all GT values indiscriminately.
 
 ### Frame boundaries
 
 For TECKNET, the buffer contains six groups of 24 bits, each followed by a synchronization pair: 6 × (24 + 1) = 150 pairs.
 
-For SilverCrest, it contains two initial bits, a synchronization pair, five complete groups of 24 bits each followed by a synchronization pair, and 22 final bits: 2 + 1 + 5 × 25 + 22 = 150 pairs. Both partial groups are rejected by the `nbBits != NB_BITS_TRAME` test. The difference in complete-frame counts is due to buffer alignment in these captures, not an observed decoding error.
+For SilverCrest, it contains two initial bits, a synchronization pair, five complete groups of 24 bits each followed by a synchronization pair, and 22 final bits: 2 + 1 + 5 × 25 + 22 = 150 pairs. Both partial groups are rejected by the `nbBits != NB_BITS_TRAME` test.
+
+The difference in complete-frame counts is due to buffer alignment in these captures, not an observed decoding error.
 
 ### Decoding example
 
-TECKNET: `340 14816` is a separator, `324 1588` gives 0, `1276 656` gives 1. SilverCrest: `148 6552` is a separator, `120 708` gives 0, `536 256` gives 1. The displayed SilverCrest code `0x53C81` is `0x053C81` in 24-bit notation. Binary representations are `0101 1110 1010 1101 0010 0010` and `0000 0101 0011 1100 1000 0001`.
+TECKNET: `340 14816` is a separator, `324 1588` gives 0, `1276 656` gives 1. SilverCrest: `148 6552` is a separator, `120 708` gives 0, `536 256` gives 1.
+
+The displayed SilverCrest code `0x53C81` is `0x053C81` in 24-bit notation. Binary representations are `0101 1110 1010 1101 0010 0010` and `0000 0101 0011 1100 1000 0001`.
 
 ### Pulse distortion
 
@@ -305,11 +418,21 @@ TECKNET: `340 14816` is a separator, `324 1588` gives 0, `1276 656` gives 1. Sil
 | TECKNET | 252 / 1656 µs | 1908 µs | 477 µs |
 | SilverCrest | 100 / 732 µs | 832 µs | 208 µs |
 
-Measured HIGH/LOW ratios differ from the theoretical 1:3 ratio, while periods remain close to expected values. A varying demodulation threshold might contribute to this distortion, but causality is unproven. TE = (HIGH + LOW)/4 is less sensitive to displacement of the intermediate edge if the starting and ending edges remain stable. Comparing HIGH > LOW remains useful as long as their relative order is not reversed.
+Measured HIGH/LOW ratios differ from the theoretical 1:3 ratio, while periods remain close to expected values. A varying demodulation threshold might contribute to this distortion, but causality is unproven.
+
+TE = (HIGH + LOW)/4 is less sensitive to displacement of the intermediate edge if the starting and ending edges remain stable. Comparing HIGH > LOW remains useful as long as their relative order is not reversed.
 
 ## Limitations and conclusion
 
-The 4 µs increment of `micros()` does not guarantee absolute accuracy. ISR latency, noise, saturation at 65535 µs and rejection below 100 µs affect the data. SilverCrest reaches exactly 100 µs: this duration is accepted because the test uses a strict inequality. A shorter duration would reset the counter. The buffer may reset repeatedly before a successful capture: agreement among accepted groups does not measure overall reception rate. The decoder validates length and agreement, not all timing constraints. The intermediate overflow risk when adding synchronization durations is corrected by casting to `uint32_t` before addition; the corrected program was successfully tested at 10 metres with both doorbells. However, this test does not itself trigger an overflow. The experiments demonstrate that these two signals can be acquired and decoded using an inexpensive receiver, but do not quantify sensitivity, maximum range or the isolated effect of the antenna.
+The 4 µs increment of `micros()` does not guarantee absolute accuracy. ISR latency, noise, saturation at 65535 µs and rejection below 100 µs affect the data.
+
+SilverCrest reaches exactly 100 µs: this duration is accepted because the test uses a strict inequality. A shorter duration would reset the counter.
+
+The buffer may reset repeatedly before a successful capture: agreement among accepted groups does not measure overall reception rate. The decoder validates length and agreement, not all timing constraints.
+
+The intermediate overflow risk when adding synchronization durations is corrected by casting to `uint32_t` before addition; the corrected program was successfully tested at 10 metres with both doorbells. However, this test does not itself trigger an overflow.
+
+The experiments demonstrate that these two signals can be acquired and decoded using an inexpensive receiver, but do not quantify sensitivity, maximum range or the isolated effect of the antenna.
 
 ## References and acknowledgements
 
