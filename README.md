@@ -250,8 +250,7 @@ void changementEtat() {
 - The first `return` exits if capture is inactive or complete.
 - A duration below 100 µs invalidates the entire captured prefix: resetting the counter suffices without clearing the array.
 - Saturation at 65535 prevents wraparound during conversion; `UL` denotes unsigned long.
-- `compteur & 1` isolates the least significant bit; the ternary `condition ?
-- LOW : HIGH` selects the expected level.
+- `compteur & 1` isolates the least significant bit; the ternary `condition ? LOW : HIGH` selects the expected level.
 - `!=` means unequal.
 - On misalignment, restart only if the completed state is HIGH.
 - This cannot detect every missed edge.
