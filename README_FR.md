@@ -28,7 +28,6 @@ L'antenne est soudée au point RF du module ; les photos ne permettent pas de ce
 
 La longueur théorique quart d'onde dans l'air est L = c/(4f) = 299792458/(4 × 433920000) = 0,1727 m. L'environnement et le plan de masse influencent l'accord réel.
 
-
 ## De la radio aux bits
 
 La superréaction utilise un oscillateur à rétroaction positive dont les oscillations sont périodiquement interrompues. Le signal reçu influence leur établissement ; le circuit détecte l'enveloppe et restitue un niveau logique.
@@ -56,6 +55,118 @@ Le décodeur ne suppose pas une valeur fixe de TE, mais utilise des seuils et la
 Ouvrir `Arduino/OOK_Analyzer/OOK_Analyzer.ino`, sélectionner Arduino UNO et son port, téléverser, ouvrir le moniteur série à 115200 bauds, envoyer `c`, puis actionner le bouton. Le programme attend 300 états acceptés consécutivement, affiche 150 couples et tente le décodage.
 
 Aucun délai maximal n'est prévu. Les lignes `;ook` à `;end` peuvent être sauvegardées en texte `.ook` ; les messages de décodage sont distincts.
+
+## Principe de fonctionnement de l'acquisition
+
+La sortie DATA du récepteur 433 MHz est reliée à la broche D2 de l'Arduino.
+
+Lors de la réception d'un signal OOK, cette sortie présente une succession d'états logiques HIGH et LOW dont nous souhaitons mesurer les durées.
+
+Pour effectuer ces mesures, nous utilisons le mécanisme des interruptions matérielles de l'Arduino.
+
+### Détection des changements d'état
+
+L'instruction suivante permet de déclencher automatiquement l'exécution de la routine d'interruption `changementEtat()` à chaque changement d'état de la broche D2 :
+
+```cpp
+attachInterrupt(digitalPinToInterrupt(RX_PIN), changementEtat, CHANGE);
+```
+
+Le paramètre `CHANGE` permet de détecter les deux types de changements d'état :
+
+- Un **front montant** : passage de LOW à HIGH.
+- Un **front descendant** : passage de HIGH à LOW.
+
+### Identification du type de front
+
+Pour distinguer ces deux types de fronts, le programme mémorise le dernier état connu de la broche dans la variable `niveauPrecedent`.
+
+À chaque interruption, il lit le nouvel état de la broche à l'aide de la fonction `digitalRead()` :
+
+```cpp
+uint8_t niveau = digitalRead(RX_PIN);
+```
+
+Puis il sauvegarde l'ancien état avant d'actualiser la variable qui servira lors de la prochaine interruption :
+
+```cpp
+uint8_t ancienNiveau = niveauPrecedent;
+niveauPrecedent = niveau;
+```
+
+Il dispose donc de deux informations :
+
+- L'état de la broche avant le changement (`ancienNiveau`).
+- L'état de la broche après le changement (`niveau`).
+
+Si l'ancien état était LOW et que le nouvel état est HIGH, il s'agit d'un front montant.
+
+Inversement, si l'ancien état était HIGH et que le nouvel état est LOW, il s'agit d'un front descendant.
+
+### Mesure des durées
+
+À chaque changement d'état, la routine d'interruption relève l'instant courant à l'aide de la fonction `micros()`.
+
+En soustrayant l'instant du changement d'état précédent, mémorisé dans la variable `dernierFront`, on obtient le temps écoulé entre les deux fronts :
+
+```cpp
+uint32_t maintenant = micros();
+uint32_t duree = maintenant - dernierFront;
+dernierFront = maintenant;
+```
+
+Il est important de comprendre que la durée ainsi calculée correspond à **l'état qui vient de se terminer**, et non au nouvel état de la broche.
+
+Par conséquent :
+
+- Un front descendant permet de mesurer la durée de l'état HIGH qui vient de se terminer.
+- Un front montant permet de mesurer la durée de l'état LOW qui vient de se terminer.
+
+### Enregistrement des durées dans le tableau
+
+Les durées acceptées, exprimées en microsecondes, sont enregistrées successivement dans le tableau `durees[]`.
+
+Le programme impose que l'enregistrement commence par une durée HIGH et contrôle ensuite l'alternance des états HIGH et LOW.
+
+L'indexation d'un tableau en C++ commençant à zéro, nous obtenons l'organisation suivante :
+
+| Indice du tableau | État correspondant |
+|---:|:---|
+| 0 | HIGH |
+| 1 | LOW |
+| 2 | HIGH |
+| 3 | LOW |
+| 4 | HIGH |
+| 5 | LOW |
+| ... | ... |
+| 298 | HIGH |
+| 299 | LOW |
+
+Les **indices pairs** contiennent donc les durées HIGH et les **indices impairs** les durées LOW.
+
+Le tableau pouvant contenir 300 durées, nous disposons au terme de l'acquisition de 150 couples HIGH/LOW.
+
+### Exploitation des durées enregistrées
+
+Une fois le tableau rempli, l'acquisition est arrêtée.
+
+Le programme peut alors parcourir le tableau en avançant de deux indices à chaque itération (extrait simplifié) :
+
+```cpp
+for (uint16_t i = 0; i + 1 < n; i += 2) {
+    uint16_t h = durees[i];
+    uint16_t l = durees[i + 1];
+}
+```
+
+À chaque itération :
+
+- `h` contient la durée de l'état HIGH.
+- `l` contient la durée de l'état LOW qui lui succède.
+
+Cette organisation permet de comparer les deux durées afin de déterminer, conformément au principe de codage EV1527 et aux seuils du programme, si le couple représente un bit à 0, un bit à 1 ou un séparateur de synchronisation.
+
+Nous sommes ainsi passés d'une succession de changements d'état électriques sur une broche de l'Arduino à un ensemble de données numériques exploitables par notre programme de décodage.
 
 ## Analyse du programme, dans l'ordre du source
 
