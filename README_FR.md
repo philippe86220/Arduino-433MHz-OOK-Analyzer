@@ -2,7 +2,7 @@
 
 # Analyseur OOK 433,92 MHz avec Arduino
 
-Ce projet étudie les signaux des boutons de deux sonnettes personnelles TECKNET et SilverCrest à l'aide d'un Arduino UNO R3 et d'un récepteur MX-RM-5V. Il complète le [projet PIR-carillon](https://github.com/philippe86220/pir-carillon-433), initialement étudié avec RTL-SDR et rtl_433. L'objectif est de comprendre l'acquisition et le décodage sans bibliothèque spécialisée. Les résultats présentés ont été obtenus avec la V1.2 ; le programme publié intègre une correction préventive de l’addition sur AVR, sans effet attendu sur ces mesures.
+Ce projet étudie les signaux des boutons de deux sonnettes personnelles TECKNET et SilverCrest à l'aide d'un Arduino UNO R3 et d'un récepteur MX-RM-5V. Il complète le [projet PIR-carillon](https://github.com/philippe86220/pir-carillon-433), initialement étudié avec RTL-SDR et rtl_433. L'objectif est de comprendre l'acquisition et le décodage sans bibliothèque spécialisée. 
 
 ## Matériel et câblage
 
