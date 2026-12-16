@@ -252,7 +252,7 @@ void changementEtat() {
 - Le premier `return` quitte l'ISR si la capture est inactive ou terminée.
 - Une durée inférieure à 100 µs invalide tout le préfixe acquis : remettre le compteur à zéro suffit, sans effacer le tableau.
 - La saturation à 65535 évite un repliement lors de la conversion ; `UL` désigne un entier unsigned long.
-- - `compteur & 1` isole le bit de poids faible ; le ternaire `condition ? LOW : HIGH` sélectionne le niveau attendu.
+- `compteur & 1` isole le bit de poids faible ; le ternaire `condition ? LOW : HIGH` sélectionne le niveau attendu.
 - `!=` signifie différent.
 - En cas de désalignement, on recommence seulement si l'état terminé est HIGH.
 - Cela ne garantit pas la détection de tous les fronts manqués.
