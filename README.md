@@ -54,6 +54,118 @@ Open `Arduino/OOK_Analyzer/OOK_Analyzer.ino`, select Arduino UNO and its port, u
 
 There is no timeout. Lines from `;ook` to `;end` can be saved as `.ook` text; decoding messages are separate.
 
+## How signal acquisition works
+
+The DATA output of the 433 MHz receiver is connected to pin D2 of the Arduino.
+
+When an OOK signal is received, this output presents a succession of HIGH and LOW logic states whose durations we want to measure.
+
+To perform these measurements, we use the Arduino's hardware interrupt mechanism.
+
+### Detecting changes in logic state
+
+The following instruction automatically triggers the interrupt service routine `changementEtat()` whenever the logic state of pin D2 changes:
+
+```cpp
+attachInterrupt(digitalPinToInterrupt(RX_PIN), changementEtat, CHANGE);
+```
+
+The `CHANGE` parameter detects both types of transitions:
+
+- A **rising edge**: a transition from LOW to HIGH.
+- A **falling edge**: a transition from HIGH to LOW.
+
+### Identifying the type of edge
+
+To distinguish these two types of edges, the program stores the last known state of the pin in the variable `niveauPrecedent`.
+
+At each interrupt, it reads the new state of the pin using the `digitalRead()` function:
+
+```cpp
+uint8_t niveau = digitalRead(RX_PIN);
+```
+
+It then saves the old state before updating the variable that will be used at the next interrupt:
+
+```cpp
+uint8_t ancienNiveau = niveauPrecedent;
+niveauPrecedent = niveau;
+```
+
+The program therefore has two pieces of information:
+
+- The state of the pin before the transition (`ancienNiveau`).
+- The state of the pin after the transition (`niveau`).
+
+If the previous state was LOW and the new state is HIGH, this is a rising edge.
+
+Conversely, if the previous state was HIGH and the new state is LOW, this is a falling edge.
+
+### Measuring durations
+
+At each transition, the interrupt service routine obtains the current timestamp using the `micros()` function.
+
+By subtracting the timestamp of the previous transition, stored in the variable `dernierFront`, we obtain the elapsed time between the two edges:
+
+```cpp
+uint32_t maintenant = micros();
+uint32_t duree = maintenant - dernierFront;
+dernierFront = maintenant;
+```
+
+It is important to understand that the calculated duration belongs to **the state that has just ended**, not the new state of the pin.
+
+Consequently:
+
+- A falling edge allows us to measure the duration of the HIGH state that has just ended.
+- A rising edge allows us to measure the duration of the LOW state that has just ended.
+
+### Storing durations in the array
+
+The accepted durations, expressed in microseconds, are stored sequentially in the `durees[]` array.
+
+The program ensures that storage begins with a HIGH duration and then checks that HIGH and LOW states alternate.
+
+Since array indexing in C++ starts at zero, the array is organized as follows:
+
+| Array index | Corresponding state |
+|---:|:---|
+| 0 | HIGH |
+| 1 | LOW |
+| 2 | HIGH |
+| 3 | LOW |
+| 4 | HIGH |
+| 5 | LOW |
+| ... | ... |
+| 298 | HIGH |
+| 299 | LOW |
+
+**Even indices** therefore contain HIGH durations, while **odd indices** contain LOW durations.
+
+Since the array can hold 300 durations, we have 150 HIGH/LOW pairs at the end of acquisition.
+
+### Processing the stored durations
+
+Once the array is full, acquisition stops.
+
+The program can then iterate through the array, advancing by two indices at each iteration (simplified excerpt):
+
+```cpp
+for (uint16_t i = 0; i + 1 < n; i += 2) {
+    uint16_t h = durees[i];
+    uint16_t l = durees[i + 1];
+}
+```
+
+At each iteration:
+
+- `h` contains the duration of the HIGH state.
+- `l` contains the duration of the LOW state that follows it.
+
+This organization allows the two durations to be compared to determine, according to the EV1527 encoding principle and the program's thresholds, whether the pair represents a 0 bit, a 1 bit or a synchronization separator.
+
+We have thus converted a succession of electrical state changes on an Arduino pin into numerical data that our decoding program can process.
+
 ## Program analysis in source order
 
 The following excerpts reproduce the V1.2 instructions (original comments and spacing abbreviated). Each block is explained in execution or declaration order.
